@@ -1,9 +1,10 @@
 # Cutscale
 
-A private, in-browser image studio. Cut subjects out to transparent PNG, upscale with
-Real-ESRGAN tiles, convert JPEG/PNG/WebP/AVIF, compress to a target size, erase objects,
-restore faces, colorize old photos, blur by depth and batch-process a whole folder into a
-zip. Every pixel operation runs on your own device; the host is only a static file server.
+A private, in-browser image studio. Cut subjects out to transparent PNG, key green and blue
+screens (native keyer or the CorridorKey neural keyer), upscale with Real-ESRGAN tiles,
+convert JPEG/PNG/WebP/AVIF, compress to a target size, erase objects, restore faces,
+colorize old photos, blur by depth and batch-process a whole folder into a zip. Every
+pixel operation runs on your own device; the host is only a static file server.
 
 ![Cutscale Studio](docs/screenshot-studio.png)
 
@@ -24,13 +25,15 @@ zip. Every pixel operation runs on your own device; the host is only a static fi
 
 ## What it does
 
-Cutscale is a pipeline studio. Each of the eleven steps can be toggled, reordered and
+Cutscale is a pipeline studio. Each of the thirteen steps can be toggled, reordered and
 tuned; the export step always runs last. The built-in presets cover common jobs, and any
 pipeline can be saved as a local preset or exported as JSON.
 
 | Step | What it does | Engine / model | Typical output |
 | --- | --- | --- | --- |
 | Cut out subject | Writes a real alpha channel with an edge-refined matte | BiRefNet-Lite (WebGPU), ORMBG (WebGPU/WASM), IS-Net | Transparent PNG or RGBA raster |
+| Chroma key (native) | Model-free green/blue-screen keyer: screen-ratio or CbCr-distance key, luminance-preserving despill, choke, feather, despeckle, hole fill | Screen maths on the main thread | Transparent RGBA, in milliseconds |
+| CorridorKey green screen | Neural keyer that predicts straight foreground colour and linear alpha from the RGB plate plus a coarse hint | CorridorKey v1 ONNX (FP16/INT8 buckets) | Transparent RGB with despilled foreground |
 | Upscale | Tiled 2x / 4x / 8x super-resolution with alpha-aware handling | Real-ESRGAN General, General WDN, Anime 6B, x4plus | Larger raster |
 | Erase objects | Generative inpainting over a painted mask | MI-GAN pipeline | Cleaned raster |
 | Depth blur | Relative depth estimation plus layered depth-of-field blur | Depth Anything V2 Small | Portrait-mode blur |
@@ -66,15 +69,16 @@ Edge and other Chromium browsers get WebGPU; Firefox and Safari use the WebAssem
 
 ```sh
 npm install
-npm run models     # fetch the 16 core weights (~861 MB) into public/models, SHA-256 verified
+npm run models     # fetch the 17 core weights (~999 MiB) into public/models, SHA-256 verified
 npm run dev        # http://localhost:5173
 ```
 
 `npm run models` is optional in the sense that the app will fall back to downloading each
 weight from its upstream URL the first time it is needed, but a local copy makes the first
 run instant and works offline. `npm run models:all` also fetches the optional variants
-(FP32 BiRefNet-Lite, FP32 Real-ESRGAN x4plus, INT8 ORMBG, q4f16 depth; workspace total
-about 1.25 GB). `npm run models:check` verifies what is on disk without downloading.
+(FP32 BiRefNet-Lite, FP32 Real-ESRGAN x4plus, INT8 ORMBG, q4f16 depth, CorridorKey 1024 /
+1536 / 2048 FP16 and 512 / 768 / 1024 INT8; all 28 files total about 2.2 GiB).
+`npm run models:check` verifies what is on disk without downloading.
 
 Open the Studio view, drop an image (or click the drop zone, or paste with Ctrl+V) and the
 default pipeline cuts it out and offers a transparent PNG. Press Ctrl+Enter to re-run at
@@ -109,12 +113,12 @@ any time; Escape cancels a run.
 Cutscale is a client-only application. There is no request that carries pixels anywhere.
 
 - **Main thread** (`src/state`, `src/components`): UI, reactive store, mask painting, zoom
-  and pan, and the orchestration in `src/lib/pipeline.ts`. Pure raster steps (composite,
-  enhance, geometry, resize) run on typed arrays in `src/lib`.
-- **Six Web Workers** (`src/workers`): one per AI task (`cutout`, `upscale`, `erase`,
-  `depth`, `colorize`, `face`). Each owns its ONNX Runtime Web sessions and is created
-  lazily on first use. Calls on a worker are serialised; cancelling a run terminates the
-  workers and respawns them on the next run.
+  and pan, and the orchestration in `src/lib/pipeline.ts`. Pure steps (chroma key,
+  composite, enhance, geometry, resize) run on typed arrays in `src/lib`.
+- **Seven Web Workers** (`src/workers`): one per AI task (`cutout`, `corridor`, `upscale`,
+  `erase`, `depth`, `colorize`, `face`). Each owns its ONNX Runtime Web sessions and is
+  created lazily on first use. Calls on a worker are serialised; cancelling a run terminates
+  the workers and respawns them on the next run.
 - **ONNX Runtime Web 1.31.1** provides both the WebGPU execution provider and the
   WebAssembly provider (SIMD plus threads when cross-origin isolated). `onnxruntime-web/webgpu`
   is imported in every worker; `scripts/prepare-assets.mjs` copies its runtime `.wasm` and
@@ -130,6 +134,9 @@ Cutscale is a client-only application. There is no request that carries pixels a
     four Real-ESRGAN families.
   - Depth: FP16 on WebGPU with shader-f16, INT8 otherwise. The optional q4f16 file can be
     selected by power users through the model manager after downloading it.
+  - CorridorKey: the requested bucket (`fp16-512` and so on) on the selected provider; all
+    buckets accept WebGPU and WebAssembly, FP16 is the practical WebGPU path and INT8
+    buckets give a lighter CPU fallback.
   - Erase, colorize and face restoration default to WebAssembly because their graphs are
     small and run well on CPU; they accept `webgpu` explicitly and fall back if a session
     cannot be created.
@@ -148,6 +155,23 @@ Cutscale is a client-only application. There is no request that carries pixels a
   (blur plus threshold re-centring, documented as approximate), feather, contrast, island
   removal (flood fill), existing-alpha preservation and edge colour decontamination
   (`F = (C - (1 - a) B) / a` with an alpha-weighted blur estimating `B`).
+- **Chroma keying** (`src/lib/chroma.ts`). Screen-ratio keying measures the dominant key
+  channel's excess over the other two channels, divided by the key colour's own ratio, so
+  screen shadows key out along with lit areas. Chroma-distance keying uses the CbCr
+  distance to the key colour and works for any key colour, including ones without a single
+  dominant channel (the ratio mode falls back to it). Both feed a shared matte cleanup
+  (approximate choke, feather, island removal, hole filling) and a luminance-preserving
+  despill that subtracts the excess in the screen channel and splits it equally between
+  the other two channels, matching CorridorKey's despill maths.
+- **CorridorKey** (`src/workers/corridor.worker.ts`). CorridorKey v1 is a Hiera backbone
+  with a convolutional refiner that takes an RGB plate plus a coarse alpha hint and
+  predicts linear alpha and straight sRGB foreground. The worker resamples the raster to
+  the bucket side (512 to 2048), ImageNet-normalises the RGB, builds the hint (a coarse
+  chroma matte from the screen colour, or the raster's existing alpha when it is usable),
+  runs `input_rgb_hint` with shape [1, 4, S, S], then upsamples the `alpha` and `fg`
+  outputs to source size, optionally despeckles and feathers the matte, applies
+  luminance-preserving despill and writes straight RGBA. Only the green-screen checkpoint
+  has ONNX buckets in the export set (see Models and licences).
 - **Erase** (`src/lib/inpaint.ts`). The painted mask grows by an exact Euclidean distance
   transform dilation. Crop mode sends only the mask bounding box plus context to MI-GAN;
   the pipeline's mask convention (255 = erase) is inverted to MI-GAN's convention (255 =
@@ -195,6 +219,44 @@ shown in the UI, lives in `src/lib/steps.ts`.
 | minIsland (expert) | 0 px2 | Remove connected foreground islands smaller than this |
 | decontaminate | 0.35 | Edge colour recovery strength (0-1) |
 | decontaminateRadius (expert) | 3 px | Background colour estimate sigma (0.5-32) |
+
+### Chroma key (native)
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| keyColor | #00b140 | Screen colour to remove; classic blue is #0047bb |
+| algorithm | ratio | `ratio` screen-channel dominance (brightness-invariant, green/blue screens) or `chroma` CbCr distance (any key colour) |
+| tolerance | 0.35 | 0-0.95; how much key-colour likeness counts as background |
+| softness | 0.25 | 0.005-0.95; width of the edge transition |
+| spillChannel | auto | `auto` = dominant channel of keyColor, or red / green / blue |
+| despill | 0.8 | 0-1 luminance-preserving despill strength |
+| choke | 0 px | Positive erodes the matte, negative grows it (approximate, -32 to 32) |
+| feather | 0.6 px | Gaussian sigma applied to the finished alpha (0-32) |
+| despeckle | 0 px2 | Remove foreground islands under this area (0 = off) |
+| fillHoles | 0 px2 | Fill transparent holes under this area (0 = off) |
+| preserveAlpha | on | Multiply with an existing alpha channel |
+
+The `green-screen-key` preset adds despeckle 80 px2, fillHoles 120 px2 and the `-key`
+filename suffix.
+
+### CorridorKey green screen
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| model | fp16-512 | Buckets: fp16-512 / 1024 / 1536 / 2048, int8-512 / 768 / 1024 |
+| engine | auto | Provider override; WebGPU is the practical path, INT8 buckets fall back to WASM |
+| hintMode | chroma | `chroma` builds a coarse hint from the screen colour; `alpha` uses the current alpha channel (falls back to chroma with a warning if the alpha is all opaque or all transparent) |
+| keyColor | #00b140 | Screen colour for the chroma hint and automatic despill channel |
+| hintTolerance | 0.35 | Tolerance of the coarse chroma hint only |
+| hintSoftness | 0.25 | Softness of the coarse chroma hint only |
+| spillChannel | auto | `auto` = dominant channel of keyColor, or red / green / blue |
+| despill | 1 | 0-1 luminance-preserving despill on the predicted foreground |
+| despeckle | 0 px2 | Remove foreground islands under this area (0 = off) |
+| feather | 0 px | Gaussian sigma on the predicted alpha (0-32) |
+| preserveAlpha | off | Multiply the predicted matte with an existing alpha |
+
+The `corridorkey-green` preset uses fp16-512, the chroma hint, despill 1 and the
+`-corridorkey` filename suffix.
 
 ### Upscale
 
@@ -350,11 +412,12 @@ Order: quarter turns -> flips -> fine angle -> crop.
 
 ## Presets
 
-Nine presets ship in `src/lib/presets.ts`: Transparent PNG, Upscaled cutout, Sticker with
-outline, Product on white, Depth portrait, Colorize old photo, Object eraser, Anime / line
-art upscale and Web optimizer. Saving the current pipeline as a preset stores it in this
-browser; Export JSON and Import JSON move presets and whole pipelines between machines.
-Applying a preset always leaves Export last.
+Eleven presets ship in `src/lib/presets.ts`: Transparent PNG, Upscaled cutout, Green screen
+key (native), CorridorKey green screen, Sticker with outline, Product on white, Depth
+portrait, Colorize old photo, Object eraser, Anime / line art upscale and Web optimizer.
+Saving the current pipeline as a preset stores it in this browser; Export JSON and Import
+JSON move presets and whole pipelines between machines. Applying a preset always leaves
+Export last.
 
 ## Models and licences
 
@@ -362,7 +425,8 @@ Applying a preset always leaves Export last.
 
 Weights are not committed to this repository. `scripts/fetch-models.mjs` downloads them
 into `public/models` and verifies each file's SHA-256 against `src/lib/models.data.json`.
-The same table is used by the in-app model manager. Core set = 16 files, 861 MiB.
+The same table is used by the in-app model manager. Core set = 17 files, 999 MiB; all 28
+files total 2.18 GiB.
 
 | Model | Task | File | Size | Providers | Licence | Upstream |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -372,6 +436,9 @@ The same table is used by the in-app model manager. Core set = 16 files, 861 MiB
 | ORMBG INT8 (optional) | cutout | ormbg_int8.onnx | 42.3 MB | wasm | Apache-2.0 | onnx-community/ormbg-ONNX |
 | IS-Net General-Use INT8 | cutout | isnet_int8.onnx | 42.3 MB | wasm | Apache-2.0 (upstream DIS; HF card says AGPL-3.0) | onnx-community/ISNet-ONNX |
 | IS-Net General-Use FP16 (optional) | cutout | isnet_fp16.onnx | 84.0 MB | webgpu | Apache-2.0 (same note) | onnx-community/ISNet-ONNX |
+| CorridorKey v1 512 FP16 | corridor | corridorkey_fp16_512.onnx | 138.2 MB | webgpu, wasm | Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + terms) | alexandrealvaro/CorridorKey |
+| CorridorKey v1 1024 / 1536 / 2048 FP16 (optional) | corridor | corridorkey_fp16_1024.onnx / _1536.onnx / _2048.onnx | 148.7 / 166.2 / 190.7 MB | webgpu, wasm | Corridor Key Licence 1.0 (same) | alexandrealvaro/CorridorKey |
+| CorridorKey v1 512 / 768 / 1024 INT8 (optional) | corridor | corridorkey_int8_512.onnx / _768.onnx / _1024.onnx | 75.6 / 84.4 / 96.6 MB | webgpu, wasm | Corridor Key Licence 1.0 (same) | alexandrealvaro/CorridorKey |
 | Real-ESRGAN General x4v3 FP16 / FP32 | upscale | realesr-general-x4v3_fp16.onnx / realesr-general-x4v3.onnx | 2.3 / 4.6 MB | webgpu / wasm, webgpu | BSD-3-Clause | thisismert/real-esrgan-onnx |
 | Real-ESRGAN General WDN FP16 / FP32 | upscale | realesr-general-wdn-x4v3_fp16.onnx / realesr-general-wdn-x4v3.onnx | 2.3 / 4.6 MB | webgpu / wasm, webgpu | BSD-3-Clause | thisismert/real-esrgan-onnx |
 | Real-ESRGAN Anime 6B FP16 / FP32 | upscale | RealESRGAN_x4plus_anime_6B_fp16.onnx / RealESRGAN_x4plus_anime_6B.onnx | 8.6 / 17.1 MB | webgpu / wasm, webgpu | BSD-3-Clause | thisismert/real-esrgan-onnx |
@@ -385,11 +452,24 @@ The same table is used by the in-app model manager. Core set = 16 files, 861 MiB
 
 Notes:
 
+- CorridorKey is by Corridor Digital (Niko Pueringer); the CorridorKey v1 engine and neural
+  weights are used under the Corridor Key Licence 1.0, a CC BY-NC-SA 4.0 variant with
+  additional terms. In short: you may use it for any lawful purpose including commercial
+  projects, and the images you produce are yours; you may not repackage, redistribute,
+  sublicense or sell the tool or weights as a standalone or competing product; no paid API
+  or inference service; integrating it into a commercial software package needs a separate
+  written agreement with Corridor Digital; attribution must include the name "CorridorKey";
+  forks and derivatives stay under the same terms. The ONNX exports in
+  `alexandrealvaro/CorridorKey` are third-party conversions (CC BY-NC-SA 4.0) and are
+  fetched from Hugging Face at runtime, not bundled with Cutscale. Blue-screen weights
+  (`CorridorKeyBlue_1.0`) have no ONNX buckets in that export set. Review the licence before
+  redistributing or selling anything that includes this step.
 - The IS-Net conversion's model card on Hugging Face declares AGPL-3.0, while the upstream
   xuebinqin/DIS repository is Apache-2.0. Review this before redistributing the weights.
 - GFPGAN's upstream licence is Apache-2.0 except for listed third-party components.
 - Model files are downloaded directly from their upstream hosts by the browser; they are
   not redistributed by this project. Check each licence before commercial use.
+- See `THIRD_PARTY_NOTICES.md` for attribution and notice text.
 
 ## Privacy model
 
@@ -426,6 +506,19 @@ Notes:
   340 MB GFPGAN entry). OPFS is used instead. If a browser has neither, large weights are
   downloaded again every session. Private windows may disable either store.
 - AVIF encoding uses a 3.5 MB WebAssembly encoder loaded on first use and is single-threaded.
+- CorridorKey is integrated through third-party ONNX exports of the green-screen v1
+  checkpoint only; the dedicated blue-screen checkpoint has no ONNX buckets in that export
+  set, so blue screens should use the native Chroma key step (or a future blue ONNX export).
+  The model works at a fixed bucket resolution (512 by default) and upsamples alpha and
+  foreground to source size; 1024 and larger buckets cost more VRAM and time (measured here
+  on the Intel Gen9 iGPU: fp16-512 about 21 s first run, fp16-1024 about 51 s; int8-512 on
+  WebAssembly about 15 s). CorridorKey treats its input as sRGB and outputs 8-bit straight
+  RGBA here (no EXR or 16-bit pipeline). Its licence has additional terms; see Models and
+  licences.
+- The native chroma key step is a colour keyer, not a learned unmixer: thin translucent
+  fringes that are mostly green lose their colour information and get keyed out, which is
+  exactly where CorridorKey's neural unmixing shines. Use the native keyer as the fast path
+  and as CorridorKey's coarse hint.
 - `Erase objects` and `Depth blur` rely on canvas coordinates. Masks are stored in source
   image coordinates and rescaled if upstream steps change dimensions; depth focus uses
   normalised coordinates, so a crop or rotation before the depth step shifts what the
@@ -435,7 +528,10 @@ Notes:
   product photo) that are not committed; the committed fixtures are generated.
 - Not verified: Firefox, Safari, mobile browsers, AMD/NVIDIA GPUs, real multi-thread scaling
   beyond four cores, and the optional model files that were downloaded but not run
-  (BiRefNet-Lite FP32, ORMBG INT8, IS-Net FP16, Real-ESRGAN x4plus FP32, depth q4f16).
+  (BiRefNet-Lite FP32, ORMBG INT8, IS-Net FP16, Real-ESRGAN x4plus FP32, depth q4f16,
+  CorridorKey fp16-1536 / fp16-2048 / int8-768 / int8-1024). CorridorKey fp16-512 on WebGPU,
+  fp16-1024 on WebGPU and int8-512 on WebAssembly were exercised in the browser during
+  development; fp16-512 is part of the committed e2e run.
 
 ## Development
 
@@ -445,9 +541,9 @@ Notes:
 | `npm run build` | Prepare assets, type-check, build `dist/` |
 | `npm run preview` | Serve the production build with the same headers |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest unit tests (63 tests) |
-| `npm run test:e2e` | Playwright smoke test against system Chrome (8 checks) |
-| `npm run models` | Download and verify the 16 core weights into `public/models` |
+| `npm test` | Vitest unit tests (77 tests) |
+| `npm run test:e2e` | Playwright smoke test against system Chrome (10 checks, plus a CorridorKey check on WebGPU hosts) |
+| `npm run models` | Download and verify the 17 core weights into `public/models` |
 | `npm run models:all` | Also download optional variants |
 | `npm run models:check` | Verify weights on disk without downloading |
 
@@ -456,28 +552,41 @@ Vite 8 holds a command lock per project; the e2e runner starts its own dev serve
 
 ## Testing
 
-- **Unit tests** (`tests/unit`, Vitest, 63 tests): resampling and premultiplied alpha,
+- **Unit tests** (`tests/unit`, Vitest, 77 tests): resampling and premultiplied alpha,
   rotate/flip/arbitrary rotation, alpha bounds, blur, colour bleed, matte refinement (levels,
   gamma, shift growth/shrink, feather, island removal, decontamination), mask scaling, exact
   dilation, compositing (backgrounds, shadow, outline, trim, padding), enhance operations,
   geometry crops, resize planning, upscale planning with caps and both passes, tiled
   upscaling against a fake 4x runner (2x/4x/8x pixel checks, texture mix, bleed), inpainting
   input inversion and blending, depth blur ramp and falloff, Lab conversion, colorization
-  merge, SCRFD decoding/NMS, similarity alignment and paste-back, warp, presets and
-  pipeline sanitisation.
+  merge, SCRFD decoding/NMS, similarity alignment and paste-back, warp, chroma key
+  primitives (screen ratio on lit and shadowed green, chroma distance, fallback for keys
+  without a dominant channel, despill redistribution strengths), chroma key raster output,
+  choke/feather/despeckle/fill holes/preserve alpha, CorridorKey registry and hint alpha,
+  presets (including green-screen presets) and pipeline sanitisation.
 - **End-to-end** (`tests/e2e/run.mjs`, Playwright with system Chrome): boots the app,
   switches provider through the Engine & models form, runs a WASM cutout and validates a
   real RGBA PNG (IHDR colour type 6, alpha histogram), runs 2x upscaling, exports WebP, JPEG
-  and AVIF plus a WebP under an 8 KB target, runs a two-file batch and inspects the zip
-  and manifest, downloads a model through the manager and confirms it survives a reload in
-  OPFS and can be removed. Screenshots are written to `tests/e2e/out/`.
+  and AVIF plus a WebP under an 8 KB target, runs the native chroma key preset on a
+  generated green-screen fixture and checks the RGBA PNG alpha, runs the CorridorKey 512
+  FP16 step on WebGPU and checks the alpha and log note (skipped on hosts without WebGPU),
+  runs a two-file batch and inspects the zip and manifest, downloads a model through the
+  manager and confirms it survives a reload in OPFS and can be removed. Screenshots are
+  written to `tests/e2e/out/`.
 - Additional manual browser probes during development (screenshots in `tests/e2e/out/`
   from those sessions, not produced by the committed runner): BiRefNet-Lite FP16 on WebGPU
   with a real portrait, ORMBG WASM versus WebGPU, MI-GAN mask painting, Depth Anything with
   focus picking and Depth view, DDColor on a desaturated image, GFPGAN on a real face with
-  Split compare, the Sticker preset with outline and shadow, and the Models view.
+  Split compare, the Sticker preset with outline and shadow, the Models view, and
+  CorridorKey fp16-512 / fp16-1024 on WebGPU and int8-512 on WebAssembly.
+- CorridorKey ONNX validation was also done on a green-screen plate built from a real
+  portrait: inference at 512 produced mean alpha error 0.005 and foreground error 0.016
+  against the constructed plate, and coarse chroma hints (including binary ones) produced
+  essentially the same matte as a fine alpha hint (mean alpha difference below 0.001).
 - The production build was verified under `vite preview`: cross-origin isolated, WASM
-  cutout, AVIF export through the bundled encoder asset, and service worker registration.
+  cutout, AVIF export through the bundled encoder asset, service worker registration, the
+  native chroma key step and the CorridorKey 512 FP16 step on WebGPU (the packaged
+  `corridor.worker` chunk).
 
 ## Project layout
 
@@ -496,15 +605,16 @@ cutscale/
     lib/
       types.ts, defaults.ts, steps.ts, presets.ts, format.ts
       models.data.json, modelRegistry.ts, modelStore.ts, engine.ts
-      raster.ts, alpha.ts, composite.ts, enhance.ts, geometry.ts, resize.ts, inpaint.ts
-      upscaleCore.ts, depthBlur.ts, colorize.ts, faces.ts, pipeline.ts, workers.ts
-      canvas.ts, encode.ts
-    workers/                 cutout, upscale, erase, depth, colorize, face; ortCommon, protocol
+    raster.ts, alpha.ts, chroma.ts, composite.ts, enhance.ts, geometry.ts, resize.ts, inpaint.ts
+    upscaleCore.ts, depthBlur.ts, colorize.ts, faces.ts, pipeline.ts, workers.ts
+    canvas.ts, encode.ts
+  workers/                 cutout, corridor, upscale, erase, depth, colorize, face; ortCommon, protocol
     types/jsquash.d.ts       declarations for the @jsquash/avif codec modules
   tests/
     unit/                    Vitest suites and helpers
     e2e/                     run.mjs, generated fixtures, out/ (screenshots, gitignored)
   docs/                      screenshots used in this README
+  THIRD_PARTY_NOTICES.md     attribution and licence notices for model weights (CorridorKey and others)
   vite.config.ts, vitest.config.ts, tsconfig.json
 ```
 
