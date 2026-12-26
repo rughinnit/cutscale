@@ -1,6 +1,7 @@
 import rawModels from './models.data.json';
 import type {
   Capabilities,
+  CorridorKeyModelId,
   CutoutModelFamily,
   EraseOptions,
   ProviderPref,
@@ -12,7 +13,7 @@ import type {
 export interface ModelSpec {
   id: string;
   family: string;
-  task: 'cutout' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'faceDetect' | 'faceRestore';
+  task: 'cutout' | 'corridor' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'faceDetect' | 'faceRestore';
   label: string;
   precision: string;
   providers: ResolvedProvider[];
@@ -33,6 +34,7 @@ export const MODEL_BY_ID: Record<string, ModelSpec> = Object.fromEntries(
 
 export const TASK_LABELS: Record<ModelSpec['task'], string> = {
   cutout: 'Background removal / matting',
+  corridor: 'Neural chroma keying (CorridorKey)',
   upscale: 'Super-resolution upscaling',
   erase: 'Object erasing (inpainting)',
   depth: 'Depth estimation',
@@ -121,6 +123,27 @@ export function pickDepthModel(
     ? spec('depth-anything-v2-small-fp16')
     : spec('depth-anything-v2-small-int8');
 }
+
+export function pickCorridorModel(modelId: CorridorKeyModelId): ModelSpec {
+  return spec(`corridorkey-${modelId}`);
+}
+
+/** Working resolution (square side) of a CorridorKey bucket, e.g. fp16-1024 -> 1024. */
+export function corridorBucket(modelId: CorridorKeyModelId): number {
+  const n = Number(modelId.split('-')[1]);
+  return Number.isFinite(n) ? n : 512;
+}
+
+/** Options for the CorridorKey step's model select, derived from the registry. */
+export const CORRIDOR_MODEL_OPTIONS: { value: CorridorKeyModelId; label: string; hint: string }[] = [
+  { value: 'fp16-512', label: '512 - FP16 (138 MB)', hint: 'Lowest memory, works on integrated GPUs; upsampled to full resolution.' },
+  { value: 'fp16-1024', label: '1024 - FP16 (149 MB, optional download)', hint: 'Finer edges on HD plates; needs a few GB of VRAM.' },
+  { value: 'fp16-1536', label: '1536 - FP16 (166 MB, optional download)', hint: 'For 2K+ plates on desktop GPUs.' },
+  { value: 'fp16-2048', label: '2048 - FP16 (191 MB, optional download)', hint: 'Native training resolution, highest fidelity and VRAM cost.' },
+  { value: 'int8-512', label: '512 - INT8 (76 MB, optional download)', hint: 'Half the download of FP16, lower edge precision; CPU-friendly.' },
+  { value: 'int8-768', label: '768 - INT8 (84 MB, optional download)', hint: 'Middle size for CPU or low-memory GPUs.' },
+  { value: 'int8-1024', label: '1024 - INT8 (97 MB, optional download)', hint: 'Larger INT8 bucket for finer edges.' },
+];
 
 export function pickEraseModel(_options: EraseOptions): ModelSpec {
   return spec('migan');

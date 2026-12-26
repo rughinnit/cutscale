@@ -22,6 +22,8 @@ function patchPipeline(preset: Preset, base?: Pipeline): Pipeline {
   p.enabled = {
     erase: false,
     cutout: false,
+    chromaKey: false,
+    corridorKey: false,
     colorize: false,
     faceRestore: false,
     depthBlur: false,
@@ -65,6 +67,30 @@ export const BUILTIN_PRESETS: Preset[] = [
       enabled: { cutout: true, upscale: true, export: true },
       upscale: { scale: 2, model: 'realesr-general' },
       export: { format: 'png', filenameSuffix: '-cut-2x' },
+    },
+  },
+  {
+    id: 'green-screen-key',
+    name: 'Green screen key (native)',
+    description: 'Native chroma keyer: removes a green or blue screen colour to alpha, despills the foreground, cleans the matte and exports PNG.',
+    builtin: true,
+    patch: {
+      enabled: { chromaKey: true, export: true },
+      order: ['chromaKey', 'export'],
+      chromaKey: { keyColor: '#00b140', algorithm: 'ratio', tolerance: 0.35, softness: 0.25, despill: 0.8, despeckle: 80, fillHoles: 120, feather: 0.6, choke: 0 },
+      export: { format: 'png', filenameSuffix: '-key' },
+    },
+  },
+  {
+    id: 'corridorkey-green',
+    name: 'CorridorKey green screen',
+    description: 'CorridorKey v1 neural keyer: predicts straight foreground colour and linear alpha from a green-screen plate. Model weights use the Corridor Key Licence (CC BY-NC-SA 4.0 + terms).',
+    builtin: true,
+    patch: {
+      enabled: { corridorKey: true, export: true },
+      order: ['corridorKey', 'export'],
+      corridorKey: { model: 'fp16-512', hintMode: 'chroma', keyColor: '#00b140', despill: 1 },
+      export: { format: 'png', filenameSuffix: '-corridorkey' },
     },
   },
   {

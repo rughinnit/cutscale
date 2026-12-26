@@ -4,7 +4,7 @@
 // Expert mode is on.
 
 import type { StepId } from './types';
-import { CUTOUT_FAMILIES, UPSCALE_FAMILIES } from './modelRegistry';
+import { CORRIDOR_MODEL_OPTIONS, CUTOUT_FAMILIES, UPSCALE_FAMILIES } from './modelRegistry';
 
 export type FieldKind = 'bool' | 'range' | 'number' | 'select' | 'color' | 'text' | 'readonly';
 
@@ -48,6 +48,8 @@ export interface StepDefinition {
 export const STEP_TITLES: Record<StepId, string> = {
   erase: 'Erase objects',
   cutout: 'Cut out subject',
+  chromaKey: 'Chroma key (native)',
+  corridorKey: 'CorridorKey green screen',
   colorize: 'Colorize',
   faceRestore: 'Restore faces',
   depthBlur: 'Depth blur',
@@ -62,6 +64,8 @@ export const STEP_TITLES: Record<StepId, string> = {
 export const STEP_SUMMARIES: Record<StepId, string> = {
   erase: 'MI-GAN inpainting over a painted mask',
   cutout: 'BiRefNet / IS-Net matte with edge controls',
+  chromaKey: 'Screen-ratio or CbCr-distance keyer with despill',
+  corridorKey: 'CorridorKey v1 neural keyer: straight foreground + linear alpha',
   colorize: 'DDColor Lab a/b prediction',
   faceRestore: 'SCRFD detection + GFPGAN restoration',
   depthBlur: 'Depth Anything V2 depth of field',
@@ -195,6 +199,101 @@ export const STEP_DEFS: Record<StepId, StepDefinition> = {
         fields: [
           range('decontaminate', 'Decontamination strength', 'How strongly recovered foreground colours replace the original edge pixels. 0 is off; 0.3-0.6 removes most halos; 1 applies the estimate fully.', 0, 1, 0.05),
           range('decontaminateRadius', 'Background estimate radius', 'Gaussian sigma of the alpha-weighted blur used to estimate the background colour around edges. Larger values smooth the estimate across wider fringes.', 0.5, 32, 0.5, { unit: 'px', expert: true }),
+        ],
+      },
+    ],
+  },
+
+  chromaKey: {
+    id: 'chromaKey',
+    title: STEP_TITLES.chromaKey,
+    summary: STEP_SUMMARIES.chromaKey,
+    detail:
+      'A native, model-free green/blue-screen keyer that runs on the main thread in milliseconds. Two algorithms are available. Screen ratio measures how much the key colour dominates the pixel relative to the key colour itself; it is brightness-invariant, so shadows and uneven lighting on the screen key out along with the lit areas, and it is the default for green and blue screens. Chroma distance measures the CbCr chroma distance to the key colour and works for any flat background colour, including ones with no single dominant channel. The matte can be choked, feathered, despeckled and hole-filled, then the screen-channel spill is removed with a luminance-preserving despill that redistributes the removed energy into the other two channels. Output is straight RGBA with the keyed alpha written into the alpha channel.',
+    ai: false,
+    sections: [
+      {
+        title: 'Key colour',
+        description: 'Pick the screen colour with the colour swatch or type its hex value. Classic chroma green is #00b140; classic blue is #0047bb.',
+        fields: [
+          color('keyColor', 'Key colour', 'The background colour to remove. The screen-ratio mode uses its dominant channel and ratio; chroma-distance compares CbCr chroma against it; auto despill uses its dominant channel as the spill channel.'),
+          select('algorithm', 'Algorithm', 'Screen ratio is brightness-invariant and keys shadows on green/blue screens cleanly. Chroma distance compares CbCr chroma to the key colour and works for any key colour, including colours with no single dominant channel.', [
+            { value: 'ratio', label: 'Screen ratio (green / blue screens)', hint: 'Keyness = how strongly the key channel dominates, normalised by the key colour itself.' },
+            { value: 'chroma', label: 'Chroma distance (CbCr, any colour)', hint: 'Alpha ramps with the CbCr distance from the key colour.' },
+          ]),
+          range('tolerance', 'Tolerance', 'How much of the key colour likeness is treated as fully background. Higher removes more (including spill-tinted areas) and risks eroding foreground; lower keeps more foreground and can leave screen residue.', 0, 0.95, 0.01),
+          range('softness', 'Softness', 'Width of the edge transition between transparent background and opaque foreground. Wider gives softer, more forgiving edges but can leave halos; narrower gives a harder cut.', 0.005, 0.95, 0.005),
+        ],
+      },
+      {
+        title: 'Spill removal',
+        description: 'Luminance-preserving despill, the same redistribution used by CorridorKey: excess energy in the screen channel is moved equally into the other two channels so the overall brightness stays intact.',
+        fields: [
+          select('spillChannel', 'Spill channel', 'Which RGB channel carries the spill. Auto picks the dominant channel of the key colour, which is green for #00b140 and blue for #0047bb.', [
+            { value: 'auto', label: 'Auto (dominant channel of key colour)' },
+            { value: 'red', label: 'Red' },
+            { value: 'green', label: 'Green' },
+            { value: 'blue', label: 'Blue' },
+          ]),
+          range('despill', 'Despill strength', '0 keeps the original foreground colours; 1 applies the full redistribution; values in between blend linearly.', 0, 1, 0.05),
+        ],
+      },
+      {
+        title: 'Matte cleanup',
+        description: 'Applied to the keyed alpha after the per-pixel key. All controls are neutral at their defaults.',
+        fields: [
+          range('choke', 'Choke', 'Positive values erode the matte (remove the mixed fringe around the subject); negative values grow it (recover fine hair tips that were keyed away). Implemented with a blur and threshold re-centring, so it is approximate to about a pixel.', -32, 32, 0.5, { unit: 'px' }),
+          range('feather', 'Feather', 'Gaussian sigma applied to the finished alpha. 0 disables it; 0.5-1 px takes the stair-step off the edge.', 0, 32, 0.1, { unit: 'px' }),
+          range('despeckle', 'Despeckle', 'Removes connected foreground islands smaller than this many pixels (for example tracking markers or noise specks). 0 disables it.', 0, 20000, 10, { unit: 'px2' }),
+          range('fillHoles', 'Fill holes', 'Fills transparent holes inside the foreground smaller than this many pixels (for example a hole left inside a reflective detail). 0 disables it.', 0, 20000, 10, { unit: 'px2' }),
+          bool('preserveAlpha', 'Preserve existing alpha', 'Multiply the keyed matte by an alpha channel the image already had. Disable to treat the whole image as opaque input.'),
+        ],
+      },
+    ],
+  },
+
+  corridorKey: {
+    id: 'corridorKey',
+    title: STEP_TITLES.corridorKey,
+    summary: STEP_SUMMARIES.corridorKey,
+    detail:
+      'CorridorKey v1 by Corridor Digital is a neural green-screen keyer. Given an RGB plate plus a coarse alpha hint, the network predicts, for every pixel, a linear alpha matte and the straight (un-premultiplied) sRGB foreground colour with the screen contribution unmixed, including semi-transparent pixels such as hair, motion blur and defocus. The model weights use the Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 with additional terms: free to use including on commercial work, outputs are yours, but no resale or paid inference API and attribution to CorridorKey is required). Weights are not bundled; the ONNX exports are downloaded from Hugging Face into the local cache on first use. This step uses the green-screen checkpoint; it needs WebGPU in practice (the 512 FP16 bucket is the lightest).',
+    ai: true,
+    sections: [
+      {
+        title: 'Model & engine',
+        description: 'Each bucket is a separate static-shape export. The working resolution is the bucket side; alpha and foreground are upsampled back to the source resolution afterwards.',
+        fields: [
+          select('model', 'Model bucket', 'ONNX export of the CorridorKey v1 green-screen checkpoint. Buckets 512 and 1024 are FP16; larger buckets keep more edge detail at the source resolution; INT8 buckets are smaller downloads with lower precision.', CORRIDOR_MODEL_OPTIONS.map((o) => ({ value: o.value, label: o.label, hint: o.hint }))),
+          select('engine', 'Engine', 'Execution provider for the keyer. Auto uses WebGPU when available. The graph is FP16; WebGPU is the practical path and WebAssembly is a slow fallback for the smaller buckets.', ENGINE_OPTIONS),
+        ],
+      },
+      {
+        title: 'Hint',
+        description: 'CorridorKey needs a rough black-and-white mask that generally isolates the subject; it does not need to be precise. An all-opaque hint makes the model keep everything.',
+        fields: [
+          select('hintMode', 'Hint source', 'Chroma derives the coarse hint with the native chroma keyer from the key colour below. Alpha channel uses the raster\'s existing alpha channel, for example from a Cut out subject step placed before CorridorKey; a fully opaque or fully transparent alpha falls back to the chroma hint and logs a warning.', [
+            { value: 'chroma', label: 'Chroma key hint (self-contained)', hint: 'Built-in ratio keyer from the screen colour; robust and hands-off.' },
+            { value: 'alpha', label: 'Current alpha channel', hint: 'Use a matte produced by an earlier step (for example Cut out subject).' },
+          ]),
+          color('keyColor', 'Screen colour', 'The green-screen colour of the plate. Used to derive the coarse chroma hint and to choose the despill channel automatically.', { showIf: (v) => v.hintMode === 'chroma' || v.spillChannel === 'auto' }),
+          range('hintTolerance', 'Hint tolerance', 'Tolerance of the built-in coarse hint only. The neural keyer tolerates a wide range because it refines the matte; this does not affect the final key directly.', 0.05, 0.95, 0.01, { showIf: (v) => v.hintMode === 'chroma' }),
+          range('hintSoftness', 'Hint softness', 'Edge softness of the built-in coarse hint only.', 0.005, 0.95, 0.005, { showIf: (v) => v.hintMode === 'chroma' }),
+        ],
+      },
+      {
+        title: 'Spill & cleanup',
+        fields: [
+          select('spillChannel', 'Spill channel', 'Channel the luminance-preserving despill operates on. Auto uses the dominant channel of the screen colour (green for #00b140).', [
+            { value: 'auto', label: 'Auto (dominant channel of screen colour)' },
+            { value: 'red', label: 'Red' },
+            { value: 'green', label: 'Green' },
+            { value: 'blue', label: 'Blue' },
+          ]),
+          range('despill', 'Despill strength', 'Strength of the luminance-preserving despill on the predicted straight foreground. 1 redistributes the full screen-channel excess; 0 keeps the raw network output.', 0, 1, 0.05),
+          range('despeckle', 'Despeckle', 'Removes foreground islands smaller than this many pixels from the predicted alpha (for example tracking markers that slip through). 0 disables it.', 0, 20000, 10, { unit: 'px2' }),
+          range('feather', 'Feather', 'Gaussian sigma applied to the predicted alpha at full resolution. 0 keeps the network matte untouched.', 0, 32, 0.1, { unit: 'px' }),
+          bool('preserveAlpha', 'Preserve existing alpha', 'Multiply the predicted matte with an alpha channel the input raster already had. Off by default because the network predicts the complete alpha and a hint step may have written a coarse alpha.'),
         ],
       },
     ],

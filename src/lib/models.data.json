@@ -5,7 +5,9 @@
     "task": "cutout",
     "label": "BiRefNet-Lite WebGPU (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "birefnet_lite_webgpu_fp16.onnx",
     "bytes": 123210389,
     "sha256": "2290313b335cfdb867eefac47b46aa2b225793fc3deb4da8dbc86e71e9cff2d7",
@@ -20,7 +22,10 @@
     "task": "cutout",
     "label": "BiRefNet-Lite (FP32)",
     "precision": "fp32",
-    "providers": ["webgpu", "wasm"],
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
     "file": "birefnet_lite_fp32.onnx",
     "bytes": 224005088,
     "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
@@ -36,7 +41,9 @@
     "task": "cutout",
     "label": "IS-Net General-Use (INT8)",
     "precision": "int8",
-    "providers": ["wasm"],
+    "providers": [
+      "wasm"
+    ],
     "file": "isnet_int8.onnx",
     "bytes": 44313923,
     "sha256": "1f3b305d8093d9d34a03ea158c9bdf8d90c4cc47e25127ef88ed7357f993f1a5",
@@ -51,7 +58,9 @@
     "task": "cutout",
     "label": "IS-Net General-Use (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "isnet_fp16.onnx",
     "bytes": 88116798,
     "sha256": "dffe20331551dcc5d7601563e472448424821f2df41f5bad395848826c5b5be5",
@@ -67,7 +76,10 @@
     "task": "cutout",
     "label": "ORMBG (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu", "wasm"],
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
     "file": "ormbg_fp16.onnx",
     "bytes": 88117930,
     "sha256": "06e4236d2c2fae771f56b6e4723b6ed870a554b661ea4da4a74f650bbd53cf57",
@@ -82,7 +94,9 @@
     "task": "cutout",
     "label": "ORMBG (INT8)",
     "precision": "int8",
-    "providers": ["wasm"],
+    "providers": [
+      "wasm"
+    ],
     "file": "ormbg_int8.onnx",
     "bytes": 44315136,
     "sha256": "905f6c0d4e10d64e9ee54216ab2ae0f6ee01f5ee017dadedaba120c4eb854714",
@@ -98,7 +112,9 @@
     "task": "upscale",
     "label": "Real-ESRGAN General x4v3 (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "realesr-general-x4v3_fp16.onnx",
     "bytes": 2444976,
     "sha256": "a55d8cc3cee22e28b5d60c0cf9d8055d0073f61e913f25ff6a5b1855fb39bffc",
@@ -113,7 +129,10 @@
     "task": "upscale",
     "label": "Real-ESRGAN General x4v3 (FP32)",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "realesr-general-x4v3.onnx",
     "bytes": 4866418,
     "sha256": "5518a106453e751655edc12f208973207ab8355d0cafc1816b8a9041b01810dd",
@@ -128,7 +147,9 @@
     "task": "upscale",
     "label": "Real-ESRGAN General WDN x4v3 (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "realesr-general-wdn-x4v3_fp16.onnx",
     "bytes": 2444976,
     "sha256": "58215991e5b501888a0f96ef34b916b4c7514747377a5015af9f7f0ccbb82d60",
@@ -143,7 +164,10 @@
     "task": "upscale",
     "label": "Real-ESRGAN General WDN x4v3 (FP32)",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "realesr-general-wdn-x4v3.onnx",
     "bytes": 4866418,
     "sha256": "1a94b28646b806071cf2d8d2d28d71e7f4b0cfc375536aa00c6c70856f115ece",
@@ -158,7 +182,9 @@
     "task": "upscale",
     "label": "Real-ESRGAN Anime 6B (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "RealESRGAN_x4plus_anime_6B_fp16.onnx",
     "bytes": 9029846,
     "sha256": "343a1b0ab8f6d780ddb2309e4969574a8af16bdd12190ecbab96ab7b1c59768f",
@@ -173,7 +199,10 @@
     "task": "upscale",
     "label": "Real-ESRGAN Anime 6B (FP32)",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "RealESRGAN_x4plus_anime_6B.onnx",
     "bytes": 17939965,
     "sha256": "eaccc72bee5ac97e5eaaf9c29323427d641b6d5774f965e3e23185ce6f6637ee",
@@ -188,7 +217,9 @@
     "task": "upscale",
     "label": "Real-ESRGAN x4plus (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "RealESRGAN_x4plus_fp16.onnx",
     "bytes": 33748901,
     "sha256": "0ad29fd5f10104a3d9f6c8091333796a35f680c6eef10226f4d65d1e42b00148",
@@ -203,7 +234,10 @@
     "task": "upscale",
     "label": "Real-ESRGAN x4plus (FP32)",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "RealESRGAN_x4plus.onnx",
     "bytes": 67051640,
     "sha256": "bf63beab74f7be18123d07f47e686367ff44d4b937fb0555d561fce10f1c468d",
@@ -219,7 +253,10 @@
     "task": "erase",
     "label": "MI-GAN Inpainting Pipeline",
     "precision": "uint8",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "migan_pipeline.onnx",
     "bytes": 28079181,
     "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b",
@@ -234,7 +271,9 @@
     "task": "depth",
     "label": "Depth Anything V2 Small (FP16)",
     "precision": "fp16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "depth_v2_small_fp16.onnx",
     "bytes": 49642442,
     "sha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04",
@@ -249,7 +288,9 @@
     "task": "depth",
     "label": "Depth Anything V2 Small (INT8)",
     "precision": "int8",
-    "providers": ["wasm"],
+    "providers": [
+      "wasm"
+    ],
     "file": "depth_v2_small_int8.onnx",
     "bytes": 27258801,
     "sha256": "01aa7a23de3f4a0ee1a2bb9997e6918104c85a9f95dea46d27b9b3fb0c6b9001",
@@ -264,7 +305,9 @@
     "task": "depth",
     "label": "Depth Anything V2 Small (q4f16)",
     "precision": "q4f16",
-    "providers": ["webgpu"],
+    "providers": [
+      "webgpu"
+    ],
     "file": "depth_v2_small_q4f16.onnx",
     "bytes": 19126267,
     "sha256": "eca72971aea64216d767c70c534160de53b5435b588d362bac6dbd5a73f9bf1e",
@@ -280,7 +323,10 @@
     "task": "colorize",
     "label": "DDColor Tiny (mixed FP16)",
     "precision": "mixed-fp16",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "ddcolor_tiny.onnx",
     "bytes": 122952682,
     "sha256": "9b1cdc6b006d8802433349f7eebe16ac2a3f86f52d050d6ca5d8abd91c1b1a60",
@@ -295,7 +341,10 @@
     "task": "faceDetect",
     "label": "SCRFD 2.5G (5 keypoints)",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "scrfd_2.5g_bnkps.onnx",
     "bytes": 3291737,
     "sha256": "3f1ac54e769cb5fd76eda11ac3c088eed78d1f51a935a839d04d49b0e770219e",
@@ -310,7 +359,10 @@
     "task": "faceRestore",
     "label": "GFPGAN v1.4",
     "precision": "fp32",
-    "providers": ["wasm", "webgpu"],
+    "providers": [
+      "wasm",
+      "webgpu"
+    ],
     "file": "gfpgan_v1.4.onnx",
     "bytes": 340256686,
     "sha256": "cd7311b8d9e13cdb1e208b12363182da58c7bf45e26d1aa67bbeac4751aae92e",
@@ -318,5 +370,137 @@
     "license": "Apache-2.0 (TencentARC GFPGAN; third-party notices apply)",
     "source": "https://huggingface.co/Meeperomi/GFPGANv1.4-onnx",
     "description": "GFPGAN v1.4 face restorer. Takes a 512x512 aligned RGB face in [-1, 1] and returns a restored 512x512 RGB face in [-1, 1]. Requires a separate detector (SCRFD) and alignment."
+  },
+  {
+    "id": "corridorkey-fp16-512",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 512 / FP16",
+    "precision": "fp16",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_fp16_512.onnx",
+    "bytes": 144861873,
+    "sha256": "02fbd11e448405de16926ae56d6ae38b1855fc989efe574b9a601624de7edad4",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/fp16/corridorkey_fp16_512.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "description": "CorridorKey v1 neural green-screen keyer by Corridor Digital, exported to ONNX FP16 at a 512x512 working resolution (alexandrealvaro export). Input is 4 channels: RGB normalised with ImageNet mean/std plus a coarse alpha hint. Outputs a linear alpha matte and a straight sRGB foreground with the screen colour unmixed. Lowest memory bucket; alpha and foreground are upsampled to the source resolution afterwards."
+  },
+  {
+    "id": "corridorkey-fp16-1024",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 1024 / FP16",
+    "precision": "fp16",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_fp16_1024.onnx",
+    "bytes": 155871862,
+    "sha256": "9e764280cd41ca7241af19f5f778dd9031e995f55e191199c87791a7e09452f8",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/fp16/corridorkey_fp16_1024.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "CorridorKey v1 ONNX FP16 at 1024x1024 working resolution. More edge detail than the 512 bucket for high-resolution plates; needs more GPU memory."
+  },
+  {
+    "id": "corridorkey-fp16-1536",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 1536 / FP16",
+    "precision": "fp16",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_fp16_1536.onnx",
+    "bytes": 174222105,
+    "sha256": "8b9d1712a32eeee0f3a6a9ce19bdabfa7d2dd7086737777628b3e497e204227f",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/fp16/corridorkey_fp16_1536.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "CorridorKey v1 ONNX FP16 at 1536x1536 working resolution. For 2K+ plates on desktop GPUs with several GB of free VRAM."
+  },
+  {
+    "id": "corridorkey-fp16-2048",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 2048 / FP16",
+    "precision": "fp16",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_fp16_2048.onnx",
+    "bytes": 199912223,
+    "sha256": "a26031b5732dc663fcf5c451c9cfb315f59b0acb5361d7ceab5428f9e70a0c62",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/fp16/corridorkey_fp16_2048.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "CorridorKey v1 ONNX FP16 at the native 2048x2048 training resolution. Highest fidelity, highest VRAM cost; intended for desktop GPUs."
+  },
+  {
+    "id": "corridorkey-int8-512",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 512 / INT8",
+    "precision": "int8",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_int8_512.onnx",
+    "bytes": 79279692,
+    "sha256": "498bc2d3a4e02e023059e3ec33275d878d11234a1a68fe2d8a2e1a259bfb0257",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/int8/corridorkey_int8_512.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "Quantised INT8 CorridorKey v1 at 512x512. Roughly half the download of FP16 with lower edge precision; a CPU/WASM-friendly fallback when FP16 is unavailable."
+  },
+  {
+    "id": "corridorkey-int8-768",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 768 / INT8",
+    "precision": "int8",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_int8_768.onnx",
+    "bytes": 88454827,
+    "sha256": "fb82e565f0abd0a116f8ac411f859a11f5a7d177be9ef60985e4bef183370206",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/int8/corridorkey_int8_768.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "Quantised INT8 CorridorKey v1 at 768x768. Middle bucket between the 512 and 1024 sizes on CPU or low-memory GPUs."
+  },
+  {
+    "id": "corridorkey-int8-1024",
+    "family": "corridorkey",
+    "task": "corridor",
+    "label": "CorridorKey v1 / 1024 / INT8",
+    "precision": "int8",
+    "providers": [
+      "webgpu",
+      "wasm"
+    ],
+    "file": "corridorkey_int8_1024.onnx",
+    "bytes": 101299729,
+    "sha256": "9aa1da1f9f14b049e6ff5101de373d12bf238bce03346ea04345358f7ad38e69",
+    "url": "https://huggingface.co/alexandrealvaro/CorridorKey/resolve/main/onnx/int8/corridorkey_int8_1024.onnx",
+    "license": "Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 + additional terms)",
+    "source": "https://huggingface.co/alexandrealvaro/CorridorKey",
+    "optional": true,
+    "description": "Quantised INT8 CorridorKey v1 at 1024x1024. Lower precision than the FP16 1024 bucket, smaller download."
   }
 ]

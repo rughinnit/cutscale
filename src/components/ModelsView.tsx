@@ -17,7 +17,7 @@ import { useAppState } from '../state/store';
 import { OptionField } from './OptionField';
 import { Badge, Section } from './ui';
 
-const TASK_ORDER: ModelSpec['task'][] = ['cutout', 'upscale', 'erase', 'depth', 'colorize', 'faceDetect', 'faceRestore'];
+const TASK_ORDER: ModelSpec['task'][] = ['cutout', 'corridor', 'upscale', 'erase', 'depth', 'colorize', 'faceDetect', 'faceRestore'];
 
 function ModelRow({ model }: { model: ModelSpec }) {
   const st = useAppState();
@@ -164,9 +164,14 @@ export function ModelsView() {
             })}
             <p class="licence-note">
               Weights are not part of the source repository; they are downloaded from their upstream hosting pages and remain under their
-              own licences. Review each licence before commercial redistribution, in particular the IS-Net conversion whose model card
-              declares AGPL-3.0 while the upstream DIS repository is Apache-2.0. Model inputs and outputs never leave this device; the
-              only network requests are weight downloads (and the page itself when first loaded).
+              own licences. Review each licence before commercial redistribution, in particular:
+              the CorridorKey ONNX exports are under the Corridor Key Licence 1.0 (CC BY-NC-SA 4.0 with additional terms: outputs are
+              yours and commercial work is allowed, but the weights may not be resold and no paid inference API may be offered;
+              attribution to CorridorKey is required; CorridorKey is by Corridor Digital, ONNX exports by alexandrealvaro);
+              the IS-Net conversion's model card declares AGPL-3.0 while the upstream DIS repository is Apache-2.0;
+              Real-ESRGAN weights are BSD-3-Clause; DDColor, Depth Anything and SCRFD are Apache-2.0 (CC-BY 4.0 for RVM where used upstream).
+              Model inputs and outputs never leave this device; the only network requests are weight downloads (and the page itself
+              when first loaded).
             </p>
           </Section>
         </div>

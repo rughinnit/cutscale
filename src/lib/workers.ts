@@ -100,6 +100,7 @@ class WorkerClient {
 
 const clients: Record<WorkerKind, WorkerClient> = {
   cutout: new WorkerClient('cutout', () => new Worker(new URL('../workers/cutout.worker.ts', import.meta.url), { type: 'module' })),
+  corridor: new WorkerClient('corridor', () => new Worker(new URL('../workers/corridor.worker.ts', import.meta.url), { type: 'module' })),
   upscale: new WorkerClient('upscale', () => new Worker(new URL('../workers/upscale.worker.ts', import.meta.url), { type: 'module' })),
   erase: new WorkerClient('erase', () => new Worker(new URL('../workers/erase.worker.ts', import.meta.url), { type: 'module' })),
   depth: new WorkerClient('depth', () => new Worker(new URL('../workers/depth.worker.ts', import.meta.url), { type: 'module' })),

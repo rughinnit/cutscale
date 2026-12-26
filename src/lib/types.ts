@@ -23,6 +23,8 @@ export type ResolvedProvider = 'webgpu' | 'wasm';
 export type StepId =
   | 'erase'
   | 'cutout'
+  | 'chromaKey'
+  | 'corridorKey'
   | 'colorize'
   | 'faceRestore'
   | 'depthBlur'
@@ -37,6 +39,8 @@ export type StepId =
 export const DEFAULT_ORDER: StepId[] = [
   'erase',
   'cutout',
+  'chromaKey',
+  'corridorKey',
   'colorize',
   'faceRestore',
   'depthBlur',
@@ -49,7 +53,7 @@ export const DEFAULT_ORDER: StepId[] = [
 ];
 
 /** Steps that run ONNX models. They use a worker and can download weights. */
-export const AI_STEPS: StepId[] = ['cutout', 'upscale', 'erase', 'depthBlur', 'faceRestore', 'colorize'];
+export const AI_STEPS: StepId[] = ['cutout', 'corridorKey', 'upscale', 'erase', 'depthBlur', 'faceRestore', 'colorize'];
 
 // ---------------------------------------------------------------------------
 // Step options
@@ -83,6 +87,67 @@ export interface CutoutOptions {
   decontaminate: number;
   /** Sigma (px) of the background colour estimate used by decontamination. */
   decontaminateRadius: number;
+}
+
+export type ChromaAlgorithm = 'ratio' | 'chroma';
+export type SpillChannelPref = 'auto' | 'red' | 'green' | 'blue';
+
+export interface ChromaKeyOptions {
+  /** Colour to key out, as #rrggbb (default classic chroma green #00b140). */
+  keyColor: string;
+  /** ratio = brightness-invariant screen dominance; chroma = CbCr distance to the key colour. */
+  algorithm: ChromaAlgorithm;
+  /** 0..0.95: how much of the key colour likeness counts as background. */
+  tolerance: number;
+  /** 0.01..0.95: width of the soft edge transition. */
+  softness: number;
+  /** Channel despill removes spill from; auto = dominant channel of keyColor. */
+  spillChannel: SpillChannelPref;
+  /** 0..1: luminance-preserving despill strength. */
+  despill: number;
+  /** Remove foreground islands smaller than this many pixels. 0 = off. */
+  despeckle: number;
+  /** Fill transparent holes inside the foreground smaller than this many pixels. 0 = off. */
+  fillHoles: number;
+  /** Gaussian sigma applied to the resulting alpha (px). */
+  feather: number;
+  /** Positive erodes the matte (removes edge fringe), negative grows it (px, approximate). */
+  choke: number;
+  /** Multiply the new alpha with an alpha the image already had. */
+  preserveAlpha: boolean;
+}
+
+export type CorridorKeyModelId =
+  | 'fp16-512'
+  | 'fp16-1024'
+  | 'fp16-1536'
+  | 'fp16-2048'
+  | 'int8-512'
+  | 'int8-768'
+  | 'int8-1024';
+
+export interface CorridorKeyOptions {
+  /** Bucket / precision of the CorridorKey v1 ONNX export. */
+  model: CorridorKeyModelId;
+  engine: ProviderPref;
+  /** chroma = derive a coarse hint with the native chroma keyer; alpha = use the raster's alpha channel. */
+  hintMode: 'chroma' | 'alpha';
+  /** Screen colour used for the coarse hint and to pick the despill channel. */
+  keyColor: string;
+  /** Native chroma-keyer tolerance used when hintMode is chroma. */
+  hintTolerance: number;
+  /** Native chroma-keyer softness used when hintMode is chroma. */
+  hintSoftness: number;
+  /** Despill channel: auto follows the dominant channel of keyColor. */
+  spillChannel: SpillChannelPref;
+  /** 0..1 luminance-preserving despill on the predicted straight foreground. */
+  despill: number;
+  /** Remove foreground islands smaller than this many pixels from the predicted alpha. 0 = off. */
+  despeckle: number;
+  /** Gaussian sigma applied to the predicted alpha (px). */
+  feather: number;
+  /** Multiply the predicted alpha with the alpha the image already had. */
+  preserveAlpha: boolean;
 }
 
 export type UpscaleModelFamily =
@@ -264,6 +329,8 @@ export interface ExportOptions {
 
 export interface PipelineValues {
   cutout: CutoutOptions;
+  chromaKey: ChromaKeyOptions;
+  corridorKey: CorridorKeyOptions;
   composite: CompositeOptions;
   upscale: UpscaleOptions;
   erase: EraseOptions;

@@ -1,6 +1,6 @@
 import type { Capabilities, LogLevel, RuntimeSettings } from '../lib/types';
 
-export type WorkerKind = 'cutout' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'face';
+export type WorkerKind = 'cutout' | 'corridor' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'face';
 
 export interface WorkerRequest {
   id: number;

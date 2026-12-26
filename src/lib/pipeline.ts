@@ -1,3 +1,4 @@
+import { chromaKeyRaster } from './chroma';
 import { composeRaster } from './composite';
 import { enhanceRaster } from './enhance';
 import { applyGeometry } from './geometry';
@@ -6,6 +7,8 @@ import { applyResize } from './resize';
 import { callWorker } from './workers';
 import type {
   Capabilities,
+  ChromaKeyOptions,
+  CorridorKeyOptions,
   CutoutOptions,
   DepthBlurOptions,
   EraseOptions,
@@ -67,7 +70,7 @@ export async function executePipeline(
   const log = (level: LogLevel, text: string, step?: StepId) => hooks.onLog?.(level, text, step);
 
   const runWorkerStep = async (
-    kind: 'cutout' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'face',
+    kind: 'cutout' | 'corridor' | 'upscale' | 'erase' | 'depth' | 'colorize' | 'face',
     step: StepId,
     index: number,
     payload: unknown,
@@ -99,6 +102,17 @@ export async function executePipeline(
 
     if (step === 'cutout') {
       const res = await runWorkerStep('cutout', step, i, { raster: current, options: pipeline.cutout satisfies CutoutOptions });
+      current = res.raster;
+      results.push({ step, ms: performance.now() - t0, note: res.note });
+      log('success', `${STEP_TITLES[step]}: ${res.note ?? 'done'} (${Math.round(performance.now() - t0)} ms)`, step);
+    } else if (step === 'chromaKey') {
+      hooks.onProgress?.({ step, index: i, total, fraction: 0.3, stage: 'Keying colour and despilling' });
+      await tick();
+      current = chromaKeyRaster(current, pipeline.chromaKey satisfies ChromaKeyOptions);
+      results.push({ step, ms: performance.now() - t0, note: `chroma ${pipeline.chromaKey.algorithm} key ${pipeline.chromaKey.keyColor}` });
+      log('info', `${STEP_TITLES[step]} done (${Math.round(performance.now() - t0)} ms)`, step);
+    } else if (step === 'corridorKey') {
+      const res = await runWorkerStep('corridor', step, i, { raster: current, options: pipeline.corridorKey satisfies CorridorKeyOptions });
       current = res.raster;
       results.push({ step, ms: performance.now() - t0, note: res.note });
       log('success', `${STEP_TITLES[step]}: ${res.note ?? 'done'} (${Math.round(performance.now() - t0)} ms)`, step);

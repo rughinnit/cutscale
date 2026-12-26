@@ -9,6 +9,8 @@ import { DEFAULT_ORDER } from './types';
 export const STEP_IDS: StepId[] = [
   'erase',
   'cutout',
+  'chromaKey',
+  'corridorKey',
   'colorize',
   'faceRestore',
   'depthBlur',
@@ -45,6 +47,32 @@ export const DEFAULT_VALUES: PipelineValues = {
     minIsland: 0,
     decontaminate: 0.35,
     decontaminateRadius: 3,
+  },
+  chromaKey: {
+    keyColor: '#00b140',
+    algorithm: 'ratio',
+    tolerance: 0.35,
+    softness: 0.25,
+    spillChannel: 'auto',
+    despill: 0.8,
+    despeckle: 0,
+    fillHoles: 0,
+    feather: 0.6,
+    choke: 0,
+    preserveAlpha: true,
+  },
+  corridorKey: {
+    model: 'fp16-512',
+    engine: 'auto',
+    hintMode: 'chroma',
+    keyColor: '#00b140',
+    hintTolerance: 0.35,
+    hintSoftness: 0.25,
+    spillChannel: 'auto',
+    despill: 1,
+    despeckle: 0,
+    feather: 0,
+    preserveAlpha: false,
   },
   colorize: {
     model: 'ddcolor-tiny',
@@ -167,6 +195,8 @@ export function createDefaultPipeline(): Pipeline {
     enabled: {
       erase: false,
       cutout: true,
+      chromaKey: false,
+      corridorKey: false,
       colorize: false,
       faceRestore: false,
       depthBlur: false,
@@ -191,7 +221,7 @@ export const DEFAULT_RUNTIME: RuntimeSettings = {
 
 /** Steps whose activation implies async model work. */
 export function hasAiSteps(pipeline: Pipeline): boolean {
-  return (['cutout', 'upscale', 'erase', 'depthBlur', 'faceRestore', 'colorize'] as StepId[]).some(
+  return (['cutout', 'corridorKey', 'upscale', 'erase', 'depthBlur', 'faceRestore', 'colorize'] as StepId[]).some(
     (s) => pipeline.enabled[s],
   );
 }
