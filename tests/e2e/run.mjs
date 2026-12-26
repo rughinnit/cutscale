@@ -199,6 +199,70 @@ try {
   await page.screenshot({ path: join(outDir, '04-export.png') });
   pass(`export: ${formats.join(', ')}; webp target 8 KB -> ${targeted.bytes} bytes`);
 
+  // ------------------------------------------- 5b. native chroma key step
+  const alphaStats = () =>
+    page.evaluate(() => {
+      const r = window.__cutscale.assets.result;
+      let t = 0, o = 0;
+      for (let i = 3; i < r.data.length; i += 4) {
+        const v = r.data[i];
+        if (v < 8) t++;
+        else if (v > 247) o++;
+      }
+      const total = r.width * r.height;
+      return { transparent: t / total, opaque: o / total };
+    });
+  await page.selectOption('.preset-select', 'green-screen-key');
+  await page.evaluate(() => {
+    window.__prevResult = window.__cutscale.store.get().result;
+  });
+  await page.locator('input[type=file][accept="image/*"]').first().setInputFiles(fixture('greenscreen.png'));
+  await page.waitForFunction(() => {
+    const s = window.__cutscale.store.get();
+    return s.error !== null || (!s.running && s.result !== window.__prevResult && s.result !== null);
+  }, null, { timeout: 120000 });
+  await waitIdle();
+  const chromaRes = await resultSummary();
+  assert.equal(chromaRes.error, null);
+  assert.equal(chromaRes.format, 'png');
+  assert.ok(chromaRes.file.endsWith('-key.png'));
+  assert.equal(chromaRes.w, 384);
+  assert.equal(chromaRes.h, 288);
+  const chromaAlpha = await alphaStats();
+  assert.ok(chromaAlpha.transparent > 0.6, `chroma key removes the green plate (transparent ${chromaAlpha.transparent})`);
+  assert.ok(chromaAlpha.opaque > 0.15, `chroma key keeps the subject (opaque ${chromaAlpha.opaque})`);
+  assert.equal(chromaRes.steps[0]?.step, 'chromaKey');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, '04b-chroma.png') });
+  pass(`chroma key (native): ${chromaRes.file} 384x288 RGBA PNG, transparent=${(chromaAlpha.transparent * 100).toFixed(1)}% opaque=${(chromaAlpha.opaque * 100).toFixed(1)}%, ${Math.round(chromaRes.steps?.[0]?.ms ?? 0)} ms`);
+
+  // ------------------------------------- 5c. CorridorKey green screen step
+  if (boot.caps.webgpu) {
+    await page.getByRole('button', { name: 'Engine & models' }).click();
+    await page.selectOption('#rt-provider', 'auto');
+    await page.getByRole('button', { name: 'Studio', exact: true }).click();
+    await page.selectOption('.preset-select', 'corridorkey-green');
+    await page.locator('.step-card', { hasText: 'CorridorKey' }).click();
+    await page.selectOption('#f-corridorKey-engine', 'webgpu');
+    await runAndWait(600000);
+    const ckRes = await resultSummary();
+    assert.equal(ckRes.error, null);
+    assert.equal(ckRes.format, 'png');
+    assert.ok(ckRes.file.endsWith('-corridorkey.png'));
+    assert.equal(ckRes.w, 384);
+    assert.equal(ckRes.h, 288);
+    const ckAlpha = await alphaStats();
+    assert.ok(ckAlpha.transparent > 0.6, `CorridorKey removes the green plate (transparent ${ckAlpha.transparent})`);
+    assert.ok(ckAlpha.opaque > 0.15, `CorridorKey keeps the subject (opaque ${ckAlpha.opaque})`);
+    assert.equal(ckRes.steps?.[0]?.step, 'corridorKey');
+    assert.match(ckRes.steps?.[0]?.note ?? '', /CorridorKey v1/);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(outDir, '04c-corridorkey.png') });
+    pass(`CorridorKey ${ckRes.steps?.[0]?.note ?? ''}: ${ckRes.file} 384x288 RGBA PNG, transparent=${(ckAlpha.transparent * 100).toFixed(1)}% opaque=${(ckAlpha.opaque * 100).toFixed(1)}%`);
+  } else {
+    console.log('SKIP  corridorKey e2e check: WebGPU is not available on this host');
+  }
+
   // ------------------------------------------------------------- 6. batch zip
   await page.selectOption('.preset-select', 'web-optimizer');
   await page.getByRole('button', { name: 'Batch', exact: true }).click();
