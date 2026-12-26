@@ -213,13 +213,16 @@ try {
       return { transparent: t / total, opaque: o / total };
     });
   await page.selectOption('.preset-select', 'green-screen-key');
+  // A non-AI preset auto-runs on the old source; let it settle before loading the new plate.
+  await page.waitForTimeout(500);
+  await page.waitForFunction(() => !window.__cutscale.store.get().running, null, { timeout: 60000 });
   await page.evaluate(() => {
     window.__prevResult = window.__cutscale.store.get().result;
   });
   await page.locator('input[type=file][accept="image/*"]').first().setInputFiles(fixture('greenscreen.png'));
   await page.waitForFunction(() => {
     const s = window.__cutscale.store.get();
-    return s.error !== null || (!s.running && s.result !== window.__prevResult && s.result !== null);
+    return s.error !== null || (!s.running && s.result !== null && s.result !== window.__prevResult && (s.result.filename || '').endsWith('-key.png'));
   }, null, { timeout: 120000 });
   await waitIdle();
   const chromaRes = await resultSummary();
@@ -302,21 +305,21 @@ try {
   // ------------------------------------ 7. model manager: OPFS round trip
   await page.getByRole('button', { name: 'Engine & models' }).click();
   await page.getByRole('button', { name: 'Refresh status' }).click();
-  const row = page.locator('.model-row', { hasText: 'Depth Anything V2 Small (q4f16)' });
+  const row = page.locator('.model-row', { hasText: 'MI-GAN Inpainting Pipeline' });
   await row.getByRole('button', { name: 'Download', exact: true }).click();
   await page.waitForFunction(() => {
     const s = window.__cutscale.store.get();
-    return s.modelDownload === null && s.cachedModels.includes('depth-anything-v2-small-q4f16');
+    return s.modelDownload === null && s.cachedModels.includes('migan');
   }, null, { timeout: 300000 });
   await page.screenshot({ path: join(outDir, '06-models.png') });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__cutscale?.store.get().ready === true, null, { timeout: 30000 });
   const cachedAfterReload = (await state()).cachedModels;
-  assert.ok(cachedAfterReload.includes('depth-anything-v2-small-q4f16'), 'cached model survives reload (OPFS)');
+  assert.ok(cachedAfterReload.includes('migan'), 'cached model survives reload (OPFS)');
   await page.getByRole('button', { name: 'Engine & models' }).click();
   await page.waitForTimeout(300);
-  await page.locator('.model-row', { hasText: 'Depth Anything V2 Small (q4f16)' }).getByRole('button', { name: 'Remove', exact: true }).click();
-  await page.waitForFunction(() => !window.__cutscale.store.get().cachedModels.includes('depth-anything-v2-small-q4f16'), null, { timeout: 30000 });
+  await page.locator('.model-row', { hasText: 'MI-GAN Inpainting Pipeline' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.waitForFunction(() => !window.__cutscale.store.get().cachedModels.includes('migan'), null, { timeout: 30000 });
   pass('model manager: download -> cached in OPFS -> survives reload -> removed');
 
   // ------------------------------------------------------- 8. no page errors
