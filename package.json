@@ -1,0 +1,35 @@
+{
+  "name": "cutscale",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private in-browser image studio: matting, upscaling, conversion and local AI tools. No uploads.",
+  "license": "MIT",
+  "scripts": {
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "dev": "node scripts/prepare-assets.mjs && vite",
+    "build": "node scripts/prepare-assets.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "models": "node scripts/fetch-models.mjs",
+    "models:all": "node scripts/fetch-models.mjs --all",
+    "models:check": "node scripts/fetch-models.mjs --check"
+  },
+  "dependencies": {
+    "@jsquash/avif": "^2.1.1",
+    "fflate": "^0.8.4",
+    "onnxruntime-web": "^1.31.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

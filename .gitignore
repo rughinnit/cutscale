@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.vite/
+*.local
+.DS_Store
+Thumbs.db
+
+# Model weights are downloaded on demand by scripts/fetch-models.mjs.
+public/models/*.onnx
+public/models/*.part
+
+# Runtime copies produced by scripts/prepare-assets.mjs.
+public/ort/
+public/avif/
+
+# Test artefacts.
+tests/e2e/out/
+test-results/
+playwright-report/
+coverage/
+*.log
